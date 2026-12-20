@@ -7,7 +7,7 @@ import { tags } from '@lezer/highlight'
 import { basicSetup, EditorView } from 'codemirror'
 import type { ITheme } from '@/theme'
 import { useTheme } from '@/theme'
-import { financialStoreKey } from './types'
+import { financialStoreKey, type IFinancialEntry } from './types'
 
 const store = inject(financialStoreKey)!
 const { data } = store
@@ -16,6 +16,131 @@ const { theme } = useTheme()
 const raw = ref(JSON.stringify(data.value, null, 2))
 const error = ref('')
 const editorRef = ref<HTMLDivElement>()
+
+const copied = ref(false)
+let copiedTimer: ReturnType<typeof setTimeout> | undefined
+
+function todayStr() {
+  const d = new Date()
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+
+function lastEntryJson() {
+  const list = data.value.fiancial_data
+  const last = list?.length ? list[list.length - 1] : null
+  return JSON.stringify(last ?? {}, null, 2)
+}
+
+function buildPrompt() {
+  return `[粘贴截图]\n根据参考数据和截图，生成新的数据，只输出新的数据json。可能需要计算获取当时的美元价格。\n需要验算和是否接近net_assets。\n图片日期：${todayStr()}\n\`\`\`json\n${lastEntryJson()}\n\`\`\``
+}
+
+const prompt = ref(buildPrompt())
+const promptEdited = ref(false)
+const generatedDefault = ref(prompt.value)
+
+function resetPrompt() {
+  prompt.value = buildPrompt()
+  generatedDefault.value = prompt.value
+  promptEdited.value = false
+}
+
+function onPromptInput() {
+  promptEdited.value = prompt.value !== generatedDefault.value
+}
+
+async function copyPrompt() {
+  try {
+    await navigator.clipboard.writeText(prompt.value)
+  }
+  catch {
+    const ta = document.createElement('textarea')
+    ta.value = prompt.value
+    ta.style.position = 'fixed'
+    ta.style.opacity = '0'
+    document.body.appendChild(ta)
+    ta.select()
+    document.execCommand('copy')
+    document.body.removeChild(ta)
+  }
+  copied.value = true
+  if (copiedTimer)
+    clearTimeout(copiedTimer)
+  copiedTimer = setTimeout(() => {
+    copied.value = false
+  }, 1500)
+}
+
+const importText = ref('')
+const importMessage = ref('')
+const importError = ref(false)
+
+function parseImported(text: string): IFinancialEntry[] {
+  const parsed = JSON.parse(text) as unknown
+  let rawList: unknown[]
+  if (Array.isArray(parsed)) {
+    rawList = parsed
+  }
+  else if (parsed && typeof parsed === 'object' && Array.isArray((parsed as { fiancial_data?: unknown }).fiancial_data)) {
+    rawList = (parsed as { fiancial_data: unknown[] }).fiancial_data
+  }
+  else {
+    rawList = [parsed]
+  }
+  if (!rawList.length)
+    throw new Error('没有可导入的数据')
+
+  return rawList.map((item, idx) => {
+    if (!item || typeof item !== 'object' || Array.isArray(item))
+      throw new Error(`第 ${idx + 1} 条不是 JSON 对象`)
+    const entry = item as Partial<IFinancialEntry>
+    const date = typeof entry.date === 'string' ? entry.date.trim() : ''
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date))
+      throw new Error(`第 ${idx + 1} 条缺少有效日期（YYYY-MM-DD）`)
+    const netAssets = Number(entry.net_assets)
+    if (!Number.isFinite(netAssets))
+      throw new Error(`第 ${idx + 1} 条缺少有效净资产`)
+    if (entry.detailed_data !== undefined && !Array.isArray(entry.detailed_data))
+      throw new Error(`第 ${idx + 1} 条的 detailed_data 必须是数组`)
+    return {
+      ...entry,
+      date,
+      net_assets: netAssets,
+    } as IFinancialEntry
+  })
+}
+
+function importData() {
+  importError.value = false
+  if (!importText.value.trim()) {
+    importError.value = true
+    importMessage.value = '请先粘贴要导入的 JSON'
+    return
+  }
+
+  let entries: IFinancialEntry[]
+  try {
+    entries = parseImported(importText.value)
+  }
+  catch (e) {
+    importError.value = true
+    importMessage.value = `导入失败：${(e as Error).message}`
+    return
+  }
+
+  const map = new Map<string, IFinancialEntry>()
+  for (const e of data.value.fiancial_data ?? [])
+    map.set(e.date, e)
+  for (const e of entries) {
+    const prev = map.get(e.date)
+    map.set(e.date, prev ? { ...prev, ...e } : e)
+  }
+  data.value.fiancial_data = [...map.values()].sort((a, b) => a.date.localeCompare(b.date))
+  store.status.value = `已导入 ${entries.length} 条记录`
+  importText.value = ''
+  importMessage.value = `已导入 ${entries.length} 条记录并更新 JSON`
+}
 
 let view: EditorView | undefined
 const themeCompartment = new Compartment()
@@ -114,6 +239,8 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   view?.destroy()
+  if (copiedTimer)
+    clearTimeout(copiedTimer)
 })
 
 watch(theme, (t) => {
@@ -127,6 +254,12 @@ watch(data, (v) => {
   setDoc(raw.value)
   error.value = ''
 }, { deep: true })
+
+// 左侧数据保存后，未手动修改过的提示词跟随最新的最后一条记录
+watch(() => lastEntryJson(), () => {
+  if (!promptEdited.value)
+    resetPrompt()
+})
 
 const dirty = computed(() => raw.value !== JSON.stringify(data.value, null, 2))
 
@@ -155,7 +288,43 @@ function save() {
           <div ref="editorRef" class="json-editor" />
         </div>
       </div>
-      <div class="col" />
+      <div class="col">
+        <div class="card">
+          <div class="card-title">
+            <span>AI 提示词</span>
+            <div class="prompt-actions">
+              <button class="a-button" @click="resetPrompt">重置</button>
+              <button class="a-button primary" @click="copyPrompt">{{ copied ? '已复制' : '复制' }}</button>
+            </div>
+          </div>
+          <textarea
+            v-model="prompt"
+            class="prompt-editor"
+            spellcheck="false"
+            aria-label="AI 提示词"
+            @input="onPromptInput"
+          />
+        </div>
+        <div class="card">
+          <div class="card-title">
+            <span>导入数据</span>
+            <div class="prompt-actions">
+              <button class="a-button primary" @click="importData">导入</button>
+            </div>
+          </div>
+          <textarea
+            v-model="importText"
+            class="import-editor"
+            spellcheck="false"
+            placeholder="粘贴 AI 生成的 JSON 对象（或对象数组）"
+            aria-label="待导入的 JSON 数据"
+            @input="importMessage = ''"
+          />
+          <div v-if="importMessage" class="import-message" :class="{ error: importError }">
+            {{ importMessage }}
+          </div>
+        </div>
+      </div>
     </div>
   </section>
 </template>
@@ -175,5 +344,61 @@ function save() {
 .json-editor {
   border-radius: 0 0 var(--radius-card) var(--radius-card);
   overflow: hidden;
+}
+
+.prompt-actions {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.prompt-editor,
+.import-editor {
+  display: block;
+  width: 100%;
+  padding: 12px 16px;
+  border: none;
+  background: var(--surface);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.6;
+  resize: none;
+  outline: none;
+  white-space: pre;
+  overflow: auto;
+
+  &:focus {
+    box-shadow: inset 0 0 0 2px var(--focus-ring);
+  }
+
+  &::selection {
+    background: var(--primary-soft);
+  }
+
+  &::placeholder {
+    color: var(--muted);
+  }
+}
+
+.prompt-editor {
+  height: 35vh;
+  border-radius: 0 0 var(--radius-card) var(--radius-card);
+}
+
+.import-editor {
+  height: 35vh;
+}
+
+.import-message {
+  padding: 8px 16px;
+  font-size: 12px;
+  color: var(--positive);
+  border-top: 1px solid var(--line);
+  word-break: break-word;
+
+  &.error {
+    color: var(--negative);
+  }
 }
 </style>
