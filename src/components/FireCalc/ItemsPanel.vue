@@ -7,7 +7,7 @@ const store = inject(financialStoreKey)!
 const { data } = store
 
 const rows = computed(() => {
-  return data.value.items_of_long_term_use.map((it) => {
+  return data.value.items_of_long_term_use.filter(it => !it.hidden).map((it) => {
     const days = diffDays(it.date)
     const daily = it.price != null && days != null ? (it.price / days).toFixed(2) : null
     const elapsed = fmtElapsed(it.date)
@@ -22,6 +22,7 @@ interface IItemDraft {
   remark: string
   wight: string
   retire_date: string
+  hidden: boolean
 }
 
 const editMode = ref(false)
@@ -60,6 +61,7 @@ function enterEdit() {
     remark: it.remark ?? '',
     wight: it.wight != null ? String(it.wight) : '',
     retire_date: it.retire_date ?? '',
+    hidden: !!it.hidden,
   }))
   editMode.value = true
 }
@@ -79,12 +81,13 @@ function saveEdit() {
       remark: String(it.remark ?? ''),
       wight: numOrNull(it.wight),
       retire_date: dateOrNull(it.retire_date),
+      hidden: !!it.hidden,
     }))
   editMode.value = false
 }
 
 function addItem() {
-  draft.value.push({ name: '', date: '', price: '', remark: '', wight: '', retire_date: '' })
+  draft.value.push({ name: '', date: '', price: '', remark: '', wight: '', retire_date: '', hidden: false })
 }
 
 function removeItem(idx: number) {
@@ -96,7 +99,7 @@ function removeItem(idx: number) {
   <section class="items-panel">
     <div class="card">
       <div class="card-title">
-        <span>长期主义物品清单<span class="badge">{{ rows.length }} 件</span></span>
+        <span>物品清单<span class="badge">{{ rows.length }} 件</span></span>
         <button v-if="!editMode" class="a-button edit-toggle" @click="enterEdit">编辑</button>
       </div>
 
@@ -115,6 +118,7 @@ function removeItem(idx: number) {
                 <th>购入日期</th>
                 <th class="num">价格</th>
                 <th>备注</th>
+                <th>隐藏</th>
                 <th class="num">重量(g)</th>
                 <th>退役日期</th>
                 <th>操作</th>
@@ -129,6 +133,7 @@ function removeItem(idx: number) {
                     :class="{ 'input-error': isInvalidNum(it.price) }"></td>
                 <td><textarea v-model="it.remark" rows="1" class="edit-input edit-textarea" placeholder="备注"></textarea>
                 </td>
+                <td><input v-model="it.hidden" type="checkbox" aria-label="隐藏"></td>
                 <td class="num"><input v-model="it.wight" type="number" min="0" class="edit-input edit-input-num"
                     :class="{ 'input-error': isInvalidNum(it.wight) }"></td>
                 <td><input v-model="it.retire_date" type="date" class="edit-input"

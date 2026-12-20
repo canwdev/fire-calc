@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="bg" x1="8" y1="6" x2="56" y2="58" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFFDF9"/>
+      <stop offset="1" stop-color="#F8EFE5"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(32 34) rotate(90) scale(26)">
+      <stop stop-color="#F4D3B8" stop-opacity=".55"/>
+      <stop offset="1" stop-color="#F4D3B8" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="flame" x1="24" y1="12" x2="42" y2="54" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#D9463D"/>
+      <stop offset=".52" stop-color="#B01F24"/>
+      <stop offset="1" stop-color="#8A151A"/>
+    </linearGradient>
+    <linearGradient id="core" x1="28" y1="30" x2="36" y2="50" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FCE9C2"/>
+      <stop offset="1" stop-color="#E6B15C"/>
+    </linearGradient>
+    <linearGradient id="sheen" x1="32" y1="3" x2="32" y2="34" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFFFFF" stop-opacity=".5"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect x="3" y="3" width="58" height="58" rx="15" fill="url(#bg)"/>
+  <rect x="3" y="3" width="58" height="58" rx="15" fill="url(#glow)"/>
+  <rect x="3" y="3" width="58" height="58" rx="15" fill="url(#sheen)"/>
+  <rect x="3.75" y="3.75" width="56.5" height="56.5" rx="14.25" fill="none" stroke="#E8D2C3" stroke-opacity=".9" stroke-width="1.5"/>
+  <g transform="translate(11.2 11) scale(2.6)">
+    <path d="M8 16c3.314 0 6-2 6-5.5 0-1.5-.5-4-2.5-6 .25 1.5-1.25 2-1.25 2C11 4 9 .5 6 0c.357 2 .5 4-2 6-1.25 1-2 2.729-2 4.5C2 14 4.686 16 8 16" fill="url(#flame)"/>
+    <path d="M8 15c-1.657 0-3-1-3-2.75 0-.75.25-2 1.25-3C6.125 10 7 10.5 7 10.5c-.375-1.25.5-3.25 2-3.5-.179 1-.25 2 1 3 .625.5 1 1.364 1 2.25C11 14 9.657 15 8 15" fill="url(#core)"/>
+  </g>
+</svg>

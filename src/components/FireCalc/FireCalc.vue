@@ -3,6 +3,7 @@ import { computed, defineAsyncComponent, nextTick, provide, ref } from 'vue'
 import { financialStoreKey } from './types'
 import { useFinancialData } from './useFinancialData'
 import { setTheme, themeId, themes } from '@/theme'
+import logoUrl from '@/assets/logo.svg'
 
 const store = useFinancialData()
 provide(financialStoreKey, store)
@@ -17,6 +18,7 @@ const tabs = [
 ]
 const activeTab = ref('fin')
 const gistOpen = ref(false)
+const posterOpen = ref(false)
 
 // 各标签页按需加载：ECharts、CodeMirror 等大依赖不进首屏主包
 const panels = {
@@ -28,6 +30,7 @@ const panels = {
 const activePanel = computed(() => panels[activeTab.value as keyof typeof panels])
 
 const GistDialog = defineAsyncComponent(() => import('./GistDialog.vue'))
+const PosterDialog = defineAsyncComponent(() => import('./PosterDialog.vue'))
 
 function switchTab(key: string) {
   activeTab.value = key
@@ -49,13 +52,17 @@ function clearData() {
 
 <template>
   <div ref="dropZoneRef" class="fire-calc" :class="{ 'is-dragging': isOverDropZone }">
-    <h1>FIRE Calculator</h1>
+    <h1>
+      <img class="title-logo" :src="logoUrl" alt="" aria-hidden="true">
+      FIRE Calculator
+    </h1>
 
     <div class="toolbar">
       <button class="a-button" @click="store.openFile">打开 JSON</button>
       <button v-if="isSupported && fileHandle" class="a-button" @click="store.saveFile">保存</button>
       <button class="a-button" @click="store.saveAsFile">另存为新 JSON</button>
       <button class="a-button" @click="gistOpen = true">Gist</button>
+      <button class="a-button" @click="posterOpen = true">海报</button>
       <span class="status">{{ status }}</span>
       <button class="a-button toolbar-end" @click="loadExampleData">示例</button>
       <button class="a-button danger" @click="clearData">清空</button>
@@ -89,6 +96,7 @@ function clearData() {
     </KeepAlive>
 
     <GistDialog v-if="gistOpen" v-model:open="gistOpen" />
+    <PosterDialog v-if="posterOpen" v-model:open="posterOpen" />
   </div>
 </template>
 
@@ -106,11 +114,21 @@ function clearData() {
   }
 
   h1 {
+    display: flex;
+    align-items: center;
+    gap: 10px;
     font-size: 22px;
     font-weight: 700;
     margin: 0 0 18px;
     letter-spacing: -0.015em;
     color: var(--ink);
+
+    .title-logo {
+      display: block;
+      width: 1.32em;
+      height: 1.32em;
+      flex: 0 0 auto;
+    }
   }
 
   .toolbar {
@@ -676,6 +694,20 @@ function clearData() {
 }
 
 // 主题特征微调
+html[data-theme='crimson'] .fire-calc {
+  h1 {
+    letter-spacing: 0.01em;
+  }
+
+  .card-title {
+    letter-spacing: 0.1em;
+  }
+
+  .tabs button.active {
+    font-weight: 700;
+  }
+}
+
 html[data-theme='editorial'] .fire-calc {
   h1 {
     font-size: 21px;
@@ -758,13 +790,26 @@ html[data-theme='saas'] .fire-calc {
   }
 }
 
-html[data-theme='terminal'] .fire-calc {
+html[data-theme='aurora'] .fire-calc {
+  // 复刻海报背景：深海夜幕 + 右上翡翠极光 + 左下天青微光
+  background:
+    radial-gradient(560px 340px at 100% 0%, rgba(52, 211, 153, 0.10), transparent 70%),
+    radial-gradient(520px 380px at 0% 26%, rgba(56, 189, 248, 0.07), transparent 70%),
+    linear-gradient(180deg, #0a1222 0%, #0b1526 55%, #0d1729 100%);
+
   h1 {
     letter-spacing: 0.01em;
   }
 
+  .card {
+    background: rgba(255, 255, 255, 0.045);
+    border-color: rgba(255, 255, 255, 0.085);
+    backdrop-filter: blur(10px);
+  }
+
   .card-title {
     text-transform: uppercase;
+    background: var(--card-title-bg);
   }
 
   .a-button.primary {

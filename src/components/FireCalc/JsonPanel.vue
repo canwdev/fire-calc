@@ -316,7 +316,7 @@ function save() {
             v-model="importText"
             class="import-editor"
             spellcheck="false"
-            placeholder="粘贴 AI 生成的 JSON 对象（或对象数组）"
+            placeholder="粘贴 fiancial_data 的 JSON 对象（或对象数组）"
             aria-label="待导入的 JSON 数据"
             @input="importMessage = ''"
           />

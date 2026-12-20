@@ -46,7 +46,14 @@ export function fmtElapsed(dateStr: string | null | undefined): string | null {
     y -= 1
     m += 12
   }
-  return `${y}年${m}个月${day}天`
+  const parts: string[] = []
+  if (y > 0)
+    parts.push(`${y}年`)
+  if (m > 0)
+    parts.push(`${m}个月`)
+  if (day > 0 || parts.length === 0)
+    parts.push(`${day}天`)
+  return parts.join('')
 }
 
 export function monthKey(d: Date): number {

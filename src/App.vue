@@ -18,14 +18,14 @@ const githubUrl = packageJson.repository?.url
 <style>
 html {
   position: relative;
-  background: var(--bg, #f2f5f9);
+  background: var(--bg, #f7f1ea);
 }
 
 body {
   margin: 0;
   font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif);
-  background: var(--bg, #f2f5f9);
-  color: var(--ink, #0f172a);
+  background: var(--bg, #f7f1ea);
+  color: var(--ink, #2b1512);
   touch-action: manipulation;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -43,23 +43,23 @@ body {
   align-items: center;
   gap: 12px;
   font-size: 12px;
-  color: var(--muted, #5c6b80);
+  color: var(--muted, #8b6a61);
   z-index: 100;
 }
 
 .app-footer .version {
-  color: var(--muted, #5c6b80);
+  color: var(--muted, #8b6a61);
   opacity: 0.8;
   font-variant-numeric: tabular-nums;
 }
 
 .app-footer .github-link {
-  color: var(--muted, #5c6b80);
+  color: var(--muted, #8b6a61);
   text-decoration: none;
   transition: color 0.2s;
 }
 
 .app-footer .github-link:hover {
-  color: var(--primary, #1d4ed8);
+  color: var(--primary, #b01f24);
 }
 </style>

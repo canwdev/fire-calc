@@ -21,6 +21,8 @@ export interface ILongTermItem {
   remark?: string
   wight: number | null
   retire_date: string | null
+  /** 是否在非编辑界面隐藏 */
+  hidden?: boolean
 }
 
 export interface IPlanSettings {

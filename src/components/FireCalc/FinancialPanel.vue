@@ -23,7 +23,7 @@ let pieChart: Chart | undefined
 const expanded = ref<Set<string>>(new Set())
 // 默认只展示最近 10 条记录；展开后保留到本次页面刷新（KeepAlive 下切换标签页也会保留）
 const showAllRecords = ref(false)
-const RECENT_RECORD_LIMIT = 10
+const RECENT_RECORD_LIMIT = 12
 
 type SortKey = 'date' | 'net_assets' | 'qoqDelta' | 'qoqRate'
 type SortDir = 'asc' | 'desc'
