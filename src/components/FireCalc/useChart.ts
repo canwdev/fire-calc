@@ -1,17 +1,14 @@
-import * as echarts from 'echarts'
+import type { Chart } from './echartsRuntime'
 
-export type Chart = ReturnType<typeof echarts.init>
+export type { Chart } from './echartsRuntime'
 
 /**
- * 等容器有实际尺寸后再初始化 ECharts，并在容器尺寸变化时自动 resize。
+ * 等容器有实际尺寸后再按需加载 ECharts 并初始化，同时监听容器尺寸变化自动 resize。
  *
- * 未激活的标签页和默认隐藏的卡片用 v-show（display:none）隐藏，此时
- * clientWidth / clientHeight 为 0，直接 init 会触发
- * 「Can't get DOM width or height」警告，因此等容器可见后再初始化。
- *
- * 初始化后仍保留 ResizeObserver：移动端布局（flex 换行、地址栏收起等）
- * 可能在初始化之后才改变容器宽度，需要跟着 resize，否则图表会停留在
- * 初始化时的窄宽度上。
+ * - 未激活的标签页和默认隐藏的卡片 clientWidth / clientHeight 为 0，
+ *   此时不初始化，避免「Can't get DOM width or height」警告。
+ * - ECharts 通过动态 import 拆分为独立异步 chunk，不进入首屏主包。
+ * - 初始化后保留 ResizeObserver：移动端布局变化、标签页切换后需要 resize。
  *
  * @param el 图表容器
  * @param onReady 容器可见、图表创建后的回调（在此处 setOption）
@@ -20,8 +17,33 @@ export type Chart = ReturnType<typeof echarts.init>
 export function initChartWhenReady(el: HTMLElement, onReady: (chart: Chart) => void): () => void {
   let chart: Chart | null = null
   let observer: ResizeObserver | null = null
+  let disposed = false
+  let loading = false
   let lastW = 0
   let lastH = 0
+
+  async function createChart() {
+    if (chart || loading || disposed)
+      return
+    loading = true
+    try {
+      const { initChart } = await import('./echartsRuntime')
+      if (disposed)
+        return
+      const w = el.clientWidth
+      const h = el.clientHeight
+      // 异步加载期间容器可能已被隐藏，等下次可见时再初始化
+      if (!w || !h)
+        return
+      lastW = w
+      lastH = h
+      chart = initChart(el)
+      onReady(chart)
+    }
+    finally {
+      loading = false
+    }
+  }
 
   function handleSize() {
     const w = el.clientWidth
@@ -32,10 +54,7 @@ export function initChartWhenReady(el: HTMLElement, onReady: (chart: Chart) => v
       return
 
     if (!chart) {
-      lastW = w
-      lastH = h
-      chart = echarts.init(el)
-      onReady(chart)
+      void createChart()
       return
     }
 
@@ -55,6 +74,7 @@ export function initChartWhenReady(el: HTMLElement, onReady: (chart: Chart) => v
   handleSize()
 
   return () => {
+    disposed = true
     observer?.disconnect()
     observer = null
     window.removeEventListener('resize', handleSize)

@@ -1,16 +1,14 @@
-import moment from 'moment/moment'
-
 // 格式化 key -> label
 export function formatLabel(key: string) {
   const words = key.split(/(?=[A-Z])/)
   return words.map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ')
 }
 
-// 使用 Moment.js 将 n 个月转换为 x 年 y 月的代码：
+// 将 n 个月转换为 x 年 y 月
 export function convertMonthsToYearsAndMonths(months: string | number) {
-  const duration = moment.duration(months, 'months')
-  const years = Math.floor(duration.asYears())
-  const remainingMonths = Math.floor(duration.asMonths()) % 12
+  const totalMonths = Math.trunc(Number(months) || 0)
+  const years = Math.floor(totalMonths / 12)
+  const remainingMonths = totalMonths % 12
 
   let result = ''
   if (years !== 0) {
@@ -53,12 +51,15 @@ export function uploadJson() {
     i.type = 'file'
     i.accept = 'application/json'
     i.onchange = (e) => {
-      const f = e.target.files[0]
+      const f = (e.target as HTMLInputElement | null)?.files?.[0]
       if (!f) { j('No file'); document.body.removeChild(i); return }
       const R = new FileReader()
-      R.onload = (e) => {
-        try { r(JSON.parse(e.target.result)) }
-        catch (E) { j('Invalid JSON') } document.body.removeChild(i)
+      R.onload = (ev) => {
+        const result = ev.target?.result
+        if (typeof result !== 'string') { j('Read error'); document.body.removeChild(i); return }
+        try { r(JSON.parse(result)) }
+        catch { j('Invalid JSON') }
+        document.body.removeChild(i)
       }
       R.onerror = () => { j('Read error'); document.body.removeChild(i) }
       R.readAsText(f)

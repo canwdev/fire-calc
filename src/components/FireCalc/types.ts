@@ -1,5 +1,4 @@
 import type { InjectionKey, Ref, ShallowRef } from 'vue'
-import type { CaptureResult, SnapdomOptions } from '@zumer/snapdom'
 
 export interface IDetailData {
   type: string
@@ -52,8 +51,6 @@ export interface IFinancialData {
   plan: IPlanSettings
 }
 
-export type SnapdomFn = (element: Element, options?: SnapdomOptions) => Promise<CaptureResult>
-
 export interface IFinancialStore {
   data: Ref<IFinancialData>
   status: Ref<string>
@@ -70,4 +67,3 @@ export interface IFinancialStore {
 }
 
 export const financialStoreKey: InjectionKey<IFinancialStore> = Symbol('financial-store')
-export const snapdomKey: InjectionKey<SnapdomFn> = Symbol('snapdom')

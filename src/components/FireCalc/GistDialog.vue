@@ -219,21 +219,24 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
   align-items: center;
   justify-content: center;
   padding: 16px;
-  background: rgba(0, 0, 0, 0.35);
+  background: var(--overlay);
+  backdrop-filter: blur(2px);
 }
 
 .gist-dialog {
   display: flex;
   flex-direction: column;
   width: 100%;
-  max-width: 480px;
+  max-width: 490px;
   max-height: 90vh;
   overflow: hidden;
-  background: #fff;
-  border-radius: 10px;
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.22);
-  color: #222;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-pop);
+  color: var(--ink);
   font-size: 13px;
+  font-family: var(--font-sans);
 }
 
 .gist-head {
@@ -241,9 +244,11 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 12px 16px;
-  border-bottom: 1px solid #e5e5e5;
+  padding: 13px 16px;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
   font-weight: 600;
+  color: var(--ink);
 }
 
 .gist-body {
@@ -262,39 +267,41 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
   > span {
     font-size: 12px;
     font-weight: 600;
-    color: #666;
+    color: var(--ink-2);
 
     em {
       margin-left: 4px;
       font-style: normal;
       font-weight: 400;
-      color: #999;
+      color: var(--muted);
     }
   }
 
   input {
     width: 100%;
     padding: 7px 10px;
-    border: 1px solid #e5e5e5;
-    border-radius: 6px;
-    background: #fff;
-    color: #222;
+    border: 1px solid var(--input-border);
+    border-radius: var(--radius-control);
+    background: var(--input-bg);
+    color: var(--ink);
     font: inherit;
     font-size: 13px;
+    transition: border-color 0.15s, box-shadow 0.15s;
 
     &:focus {
       outline: none;
-      border-color: #999;
+      border-color: var(--input-focus);
+      box-shadow: 0 0 0 3px var(--focus-ring);
     }
   }
 
   small {
-    font-size: 11px;
+    font-size: 11.5px;
     line-height: 1.5;
-    color: #8a8a8a;
+    color: var(--muted);
 
     a {
-      color: #0969da;
+      color: var(--primary);
       text-decoration: none;
 
       &:hover {
@@ -317,38 +324,38 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 
 .gist-warn {
   margin: 0;
-  padding: 6px 10px;
-  border: 1px solid #eed888;
-  border-radius: 6px;
-  background: #fff8c5;
-  color: #9a6700;
-  font-size: 11px;
+  padding: 7px 10px;
+  border: 1px solid var(--warning-border);
+  border-radius: var(--radius-control);
+  background: var(--warning-bg);
+  color: var(--warning);
+  font-size: 11.5px;
   line-height: 1.5;
 }
 
 .gist-status {
   padding: 8px 10px;
-  border-radius: 6px;
+  border-radius: var(--radius-control);
   font-size: 12px;
   line-height: 1.5;
   word-break: break-all;
 
   &.success {
-    background: #dafbe1;
-    border: 1px solid #aceebb;
-    color: #1a7f37;
+    background: var(--success-bg);
+    border: 1px solid var(--success-border);
+    color: var(--success-text);
   }
 
   &.error {
-    background: #ffebe9;
-    border: 1px solid #ffcecb;
-    color: #cf222e;
+    background: var(--error-bg);
+    border: 1px solid var(--error-border);
+    color: var(--error-text);
   }
 
   &.info {
-    background: #ddf4ff;
-    border: 1px solid #b6e3ff;
-    color: #0969da;
+    background: var(--info-bg);
+    border: 1px solid var(--info-border);
+    color: var(--info-text);
   }
 }
 
@@ -358,30 +365,48 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
   flex-wrap: wrap;
   gap: 8px;
   padding: 12px 16px;
-  border-top: 1px solid #e5e5e5;
+  border-top: 1px solid var(--line);
+  background: var(--surface-alt);
 }
 
 .gist-busy {
   font-size: 12px;
-  color: #8a8a8a;
+  color: var(--muted);
 }
 
 .gist-clear {
   margin-left: auto;
+  color: var(--negative);
+
+  &:hover:not(:disabled) {
+    border-color: var(--error-border);
+    background: var(--error-bg);
+    color: var(--negative);
+  }
 }
 
 .g-btn {
-  padding: 6px 14px;
-  border: 1px solid #e5e5e5;
-  border-radius: 6px;
-  background: #fff;
-  color: #222;
+  height: 32px;
+  padding: 0 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--ink-2);
   font: inherit;
   font-size: 13px;
+  font-weight: 500;
   cursor: pointer;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s;
 
   &:hover:not(:disabled) {
-    background: #f5f5f5;
+    background: var(--surface-hover);
+    color: var(--ink);
+  }
+
+  &:focus-visible {
+    outline: none;
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px var(--focus-ring);
   }
 
   &:disabled {
@@ -390,13 +415,14 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
   }
 
   &.primary {
-    border-color: #0969da;
-    background: #0969da;
-    color: #fff;
+    border-color: var(--primary);
+    background: var(--primary);
+    color: var(--on-primary);
 
     &:hover:not(:disabled) {
-      border-color: #0550ae;
-      background: #0550ae;
+      border-color: var(--primary-hover);
+      background: var(--primary-hover);
+      color: var(--on-primary);
     }
   }
 }

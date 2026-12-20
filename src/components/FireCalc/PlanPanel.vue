@@ -15,9 +15,11 @@ import {
   simulateLifecycle,
   trendForecast,
 } from './utils'
+import { useTheme } from '@/theme'
 
 const store = inject(financialStoreKey)!
 const { data } = store
+const { theme } = useTheme()
 
 const forecastRef = ref<HTMLDivElement>()
 const fireRef = ref<HTMLDivElement>()
@@ -35,6 +37,7 @@ const milestones = ref<{ label: string, date: string }[]>([])
 function update() {
   if (!fcChart || !fireChart)
     return
+  const tc = theme.value.chart
   const fin = data.value.fiancial_data
   const hasFin = fin.length > 0
   const now = new Date()
@@ -74,14 +77,18 @@ function update() {
     const arr = Array.isArray(params) ? params : [params]
     const first = arr[0]
     const date = first?.axisValue ?? first?.name ?? ''
+    const tipFont = tc ? 12 : 11
+    const dotSize = tc ? 9 : 8
+    const rowMargin = tc ? 3 : 2
+    const dotMargin = tc ? 6 : 5
     let html = age
-      ? `<div style="font-size:11px">${esc(date)} · 年龄 ${Math.floor(age + (monthKey(parseDate(date)) - baseMK) / 12)} 岁</div>`
-      : `<div style="font-size:11px">${esc(date)}</div>`
+      ? `<div style="font-size:${tipFont}px">${esc(date)} · 年龄 ${Math.floor(age + (monthKey(parseDate(date)) - baseMK) / 12)} 岁</div>`
+      : `<div style="font-size:${tipFont}px">${esc(date)}</div>`
     arr.forEach((p) => {
       if (p.value == null)
         return
-      const color = p.color || '#999'
-      html += `<div style="margin-top:2px;font-size:11px"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${color};margin-right:5px"></span>${esc(p.seriesName)}：${Number(p.value).toLocaleString('zh-CN', { maximumFractionDigits: 0 })}</div>`
+      const color = p.color || tc?.text || '#999'
+      html += `<div style="margin-top:${rowMargin}px;font-size:${tipFont}px"><span style="display:inline-block;width:${dotSize}px;height:${dotSize}px;border-radius:50%;background:${color};margin-right:${dotMargin}px"></span>${esc(p.seriesName)}：${Number(p.value).toLocaleString('zh-CN', { maximumFractionDigits: 0 })}</div>`
     })
     return html
   }
@@ -104,51 +111,68 @@ function update() {
     ? simulateLifecycle(lastVal, monthlySave, ret, expense, infl, fire.months, fireHorizon)
     : simulate(lastVal, monthlySave, ret, fireHorizon)
 
+  const darkTooltip = tc
+    ? {
+        backgroundColor: tc.tooltipBg,
+        borderColor: tc.tooltipBorder,
+        borderWidth: 1,
+        textStyle: { color: tc.tooltipText, fontSize: 12 },
+        extraCssText: `border-radius: 8px; box-shadow: ${theme.value.tokens.shadowPop};`,
+        axisPointer: { lineStyle: { color: tc.axis, width: 1 } },
+      }
+    : {}
+
   const series: any[] = [
-    { name: '历史净值', type: 'line', data: finVals, smooth: true, showSymbol: true, symbolSize: 5, lineStyle: { width: 1.6, color: '#333' }, itemStyle: { color: '#333' }, z: 4 },
-    { name: '趋势外推', type: 'line', data: pad(trendVals), showSymbol: false, lineStyle: { width: 1, type: 'dashed', color: '#bbb' }, itemStyle: { color: '#bbb' } },
-    { name: '保守情景', type: 'line', data: pad(cons), showSymbol: false, lineStyle: { width: 1.2, color: '#95a5a6' }, itemStyle: { color: '#95a5a6' } },
-    { name: '中性情景', type: 'line', data: pad(neut), showSymbol: false, lineStyle: { width: 1.8, color: '#2980b9' }, itemStyle: { color: '#2980b9' }, z: 3 },
-    { name: '激进情景', type: 'line', data: pad(aggr), showSymbol: false, lineStyle: { width: 1.2, color: '#27ae60' }, itemStyle: { color: '#27ae60' } },
+    { name: '历史净值', type: 'line', data: finVals, smooth: true, showSymbol: true, symbolSize: 5, lineStyle: { width: tc ? 2.2 : 1.6, color: tc?.history ?? '#333' }, itemStyle: { color: tc?.history ?? '#333' }, z: 4 },
+    { name: '趋势外推', type: 'line', data: pad(trendVals), showSymbol: false, lineStyle: { width: tc ? 1.4 : 1, type: 'dashed', color: tc?.trend ?? '#bbb' }, itemStyle: { color: tc?.trend ?? '#bbb' } },
+    { name: '保守情景', type: 'line', data: pad(cons), showSymbol: false, lineStyle: { width: tc ? 1.4 : 1.2, color: tc?.conservative ?? '#95a5a6' }, itemStyle: { color: tc?.conservative ?? '#95a5a6' } },
+    { name: '中性情景', type: 'line', data: pad(neut), showSymbol: false, lineStyle: { width: tc ? 2.2 : 1.8, color: tc?.neutral ?? '#2980b9' }, itemStyle: { color: tc?.neutral ?? '#2980b9' }, z: 3 },
+    { name: '激进情景', type: 'line', data: pad(aggr), showSymbol: false, lineStyle: { width: tc ? 1.4 : 1.2, color: tc?.aggressive ?? '#27ae60' }, itemStyle: { color: tc?.aggressive ?? '#27ae60' } },
   ]
   if (expense > 0) {
+    const targetColor = tc?.target ?? '#c0392b'
     series.push({
       name: 'FIRE目标',
       type: 'line',
       data: [],
-      lineStyle: { color: '#c0392b' },
-      itemStyle: { color: '#c0392b' },
+      lineStyle: { color: targetColor },
+      itemStyle: { color: targetColor },
       markLine: {
         symbol: 'none',
         data: [{ yAxis: fire.target }],
-        lineStyle: { color: '#c0392b', width: 1.4, type: 'dashed' },
-        label: { formatter: 'FIRE 目标', fontSize: 10, color: '#c0392b', position: 'insideEndTop' },
+        lineStyle: { color: targetColor, width: tc ? 1.6 : 1.4, type: 'dashed' },
+        label: { formatter: 'FIRE 目标', fontSize: tc ? 11 : 10, color: targetColor, position: 'insideEndTop' },
       },
     })
   }
   fcChart.setOption({
-    tooltip: { trigger: 'axis', formatter: fmtTip },
-    legend: { top: 0, type: 'scroll', textStyle: { fontSize: 10, color: '#999' } },
-    grid: { left: 70, right: 20, top: 36, bottom: 46 },
+    tooltip: { ...darkTooltip, trigger: 'axis', formatter: fmtTip },
+    legend: { top: 0, type: 'scroll', textStyle: { fontSize: tc ? 11 : 10, color: tc?.legend ?? '#999' } },
+    grid: { left: 70, right: 20, top: tc ? 40 : 36, bottom: tc && xData.length > 60 ? 62 : 46 },
     dataZoom: [{ type: 'inside' }],
     xAxis: {
       type: 'category',
       data: xData,
       boundaryGap: false,
-      axisLine: { lineStyle: { color: '#ddd' } },
-      axisLabel: { fontSize: 10, color: '#999', interval: Math.max(1, Math.ceil(xData.length / 10)) },
+      axisLine: { lineStyle: { color: tc?.axis ?? '#ddd' } },
+      axisLabel: {
+        fontSize: tc ? 11 : 10,
+        color: tc?.text ?? '#999',
+        interval: Math.max(1, Math.ceil(xData.length / 10)),
+        ...(tc && xData.length > 60 ? { rotate: 30, margin: 10 } : {}),
+      },
     },
     yAxis: {
       type: 'value',
       scale: true,
-      axisLabel: { fontSize: 10, color: '#999' },
-      splitLine: { lineStyle: { color: '#eee' } },
+      axisLabel: { fontSize: tc ? 11 : 10, color: tc?.text ?? '#999' },
+      splitLine: { lineStyle: { color: tc?.split ?? '#eee' } },
     },
     series,
   }, true)
 
   const fireSeries: any[] = [
-    { name: '历史净值', type: 'line', data: finVals, showSymbol: true, symbolSize: 4, lineStyle: { width: 1.2, color: '#aaa' }, itemStyle: { color: '#aaa' } },
+    { name: '历史净值', type: 'line', data: finVals, showSymbol: true, symbolSize: 4, lineStyle: { width: tc ? 1.6 : 1.2, color: tc?.trend ?? '#aaa' }, itemStyle: { color: tc?.trend ?? '#aaa' } },
   ]
   if (expense > 0 && fire.months > 0) {
     const acc: number[] = []
@@ -156,23 +180,24 @@ function update() {
     lifecycle.forEach((v, i) => {
       (i < fire.months ? acc : wd).push(v)
     })
+    const targetColor = tc?.target ?? '#c0392b'
     fireSeries.push(
-      { name: '累积阶段', type: 'line', data: nulls.concat(acc), showSymbol: false, lineStyle: { width: 1.8, color: '#2980b9' }, itemStyle: { color: '#2980b9' }, z: 3 },
-      { name: 'FI 后资产余额', type: 'line', data: nulls.concat(new Array(fire.months).fill(null), wd), showSymbol: false, lineStyle: { width: 1.8, color: '#16a085' }, itemStyle: { color: '#16a085' }, z: 3 },
+      { name: '累积阶段', type: 'line', data: nulls.concat(acc), showSymbol: false, lineStyle: { width: tc ? 2.2 : 1.8, color: tc?.accumulation ?? '#2980b9' }, itemStyle: { color: tc?.accumulation ?? '#2980b9' }, z: 3 },
+      { name: 'FI 后资产余额', type: 'line', data: nulls.concat(new Array(fire.months).fill(null), wd), showSymbol: false, lineStyle: { width: tc ? 2.2 : 1.8, color: tc?.withdrawal ?? '#16a085' }, itemStyle: { color: tc?.withdrawal ?? '#16a085' }, z: 3 },
     )
     fireSeries.push({
       name: 'FIRE目标',
       type: 'line',
       data: [],
-      lineStyle: { color: '#c0392b' },
-      itemStyle: { color: '#c0392b' },
+      lineStyle: { color: targetColor },
+      itemStyle: { color: targetColor },
       markLine: {
         symbol: 'none',
-        lineStyle: { color: '#c0392b', width: 1.2, type: 'dashed' },
-        label: { fontSize: 10, color: '#c0392b' },
+        lineStyle: { color: targetColor, width: tc ? 1.4 : 1.2, type: 'dashed' },
+        label: { fontSize: tc ? 11 : 10, color: targetColor },
         data: [
           { yAxis: fire.target, label: { formatter: 'FIRE 目标', position: 'insideEndTop' } },
-          { xAxis: fmtDate(mkDate(baseMK + fire.months)), lineStyle: { color: '#c0392b', width: 1.2, type: 'dashed' }, label: { formatter: 'FI 日期', position: 'insideEndTop', color: '#c0392b' } },
+          { xAxis: fmtDate(mkDate(baseMK + fire.months)), lineStyle: { color: targetColor, width: tc ? 1.4 : 1.2, type: 'dashed' }, label: { formatter: 'FI 日期', position: 'insideEndTop', color: targetColor } },
         ],
       },
     })
@@ -180,54 +205,59 @@ function update() {
       name: 'FI点',
       type: 'line',
       data: [],
-      itemStyle: { color: '#c0392b' },
+      itemStyle: { color: targetColor },
       markPoint: {
         symbol: 'pin',
-        symbolSize: 42,
-        itemStyle: { color: '#c0392b' },
-        label: { color: '#fff', fontSize: 9, formatter: 'FI' },
+        symbolSize: tc ? 44 : 42,
+        itemStyle: { color: targetColor },
+        label: { color: tc?.targetLabel ?? '#fff', fontSize: tc ? 10 : 9, fontWeight: tc ? 600 : undefined, formatter: 'FI' },
         data: [{ name: 'FI', coord: [fmtDate(mkDate(baseMK + fire.months)), lifecycle[fire.months - 1]] }],
       },
     })
   }
   else if (expense > 0) {
     fireSeries.push(
-      { name: '累积阶段', type: 'line', data: nulls.concat(lifecycle), showSymbol: false, lineStyle: { width: 1.8, color: '#2980b9' }, itemStyle: { color: '#2980b9' }, z: 3 },
+      { name: '累积阶段', type: 'line', data: nulls.concat(lifecycle), showSymbol: false, lineStyle: { width: tc ? 2.2 : 1.8, color: tc?.accumulation ?? '#2980b9' }, itemStyle: { color: tc?.accumulation ?? '#2980b9' }, z: 3 },
       {
         name: 'FIRE目标',
         type: 'line',
         data: [],
-        lineStyle: { color: '#c0392b' },
-        itemStyle: { color: '#c0392b' },
+        lineStyle: { color: tc?.target ?? '#c0392b' },
+        itemStyle: { color: tc?.target ?? '#c0392b' },
         markLine: {
           symbol: 'none',
           data: [{ yAxis: fire.target }],
-          lineStyle: { color: '#c0392b', width: 1.4, type: 'dashed' },
-          label: { formatter: 'FIRE 目标', fontSize: 10, color: '#c0392b', position: 'insideEndTop' },
+          lineStyle: { color: tc?.target ?? '#c0392b', width: tc ? 1.6 : 1.4, type: 'dashed' },
+          label: { formatter: 'FIRE 目标', fontSize: tc ? 11 : 10, color: tc?.target ?? '#c0392b', position: 'insideEndTop' },
         },
       },
     )
   }
   else {
-    fireSeries.push({ name: '中性情景', type: 'line', data: nulls.concat(lifecycle), showSymbol: false, lineStyle: { width: 1.8, color: '#2980b9' }, itemStyle: { color: '#2980b9' }, z: 3 })
+    fireSeries.push({ name: '中性情景', type: 'line', data: nulls.concat(lifecycle), showSymbol: false, lineStyle: { width: tc ? 2.2 : 1.8, color: tc?.neutral ?? '#2980b9' }, itemStyle: { color: tc?.neutral ?? '#2980b9' }, z: 3 })
   }
   fireChart.setOption({
-    tooltip: { trigger: 'axis', formatter: fmtTip },
-    legend: { top: 0, type: 'scroll', textStyle: { fontSize: 10, color: '#999' } },
-    grid: { left: 70, right: 20, top: 36, bottom: 46 },
+    tooltip: { ...darkTooltip, trigger: 'axis', formatter: fmtTip },
+    legend: { top: 0, type: 'scroll', textStyle: { fontSize: tc ? 11 : 10, color: tc?.legend ?? '#999' } },
+    grid: { left: 70, right: 20, top: tc ? 40 : 36, bottom: tc && xFire.length > 60 ? 62 : 46 },
     dataZoom: [{ type: 'inside' }],
     xAxis: {
       type: 'category',
       data: xFire,
       boundaryGap: false,
-      axisLine: { lineStyle: { color: '#ddd' } },
-      axisLabel: { fontSize: 10, color: '#999', interval: Math.max(1, Math.ceil(xFire.length / 10)) },
+      axisLine: { lineStyle: { color: tc?.axis ?? '#ddd' } },
+      axisLabel: {
+        fontSize: tc ? 11 : 10,
+        color: tc?.text ?? '#999',
+        interval: Math.max(1, Math.ceil(xFire.length / 10)),
+        ...(tc && xFire.length > 60 ? { rotate: 30, margin: 10 } : {}),
+      },
     },
     yAxis: {
       type: 'value',
       scale: true,
-      axisLabel: { fontSize: 10, color: '#999' },
-      splitLine: { lineStyle: { color: '#eee' } },
+      axisLabel: { fontSize: tc ? 11 : 10, color: tc?.text ?? '#999' },
+      splitLine: { lineStyle: { color: tc?.split ?? '#eee' } },
     },
     series: fireSeries,
   }, true)
@@ -307,6 +337,11 @@ onUnmounted(() => {
 })
 
 watch(data, debouncedUpdate, { deep: true })
+watch(theme, () => {
+  if (updateTimer)
+    clearTimeout(updateTimer)
+  update()
+})
 </script>
 
 <template>

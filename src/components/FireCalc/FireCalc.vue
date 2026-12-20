@@ -1,19 +1,13 @@
 <script setup lang="ts">
-import { inject, nextTick, provide, ref } from 'vue'
-import FinancialPanel from './FinancialPanel.vue'
-import GistDialog from './GistDialog.vue'
-import ItemsPanel from './ItemsPanel.vue'
-import JsonPanel from './JsonPanel.vue'
-import PlanPanel from './PlanPanel.vue'
-import { financialStoreKey, snapdomKey } from './types'
+import { computed, defineAsyncComponent, nextTick, provide, ref } from 'vue'
+import { financialStoreKey } from './types'
 import { useFinancialData } from './useFinancialData'
+import { setTheme, themeId, themes } from '@/theme'
 
 const store = useFinancialData()
 provide(financialStoreKey, store)
 
 const { dropZoneRef, isOverDropZone, isSupported, fileHandle, status } = store
-
-const snapdomFn = inject(snapdomKey)
 
 const tabs = [
   { key: 'fin', label: '资产' },
@@ -22,26 +16,24 @@ const tabs = [
   { key: 'json', label: 'JSON' },
 ]
 const activeTab = ref('fin')
-const isCapturing = ref(false)
 const gistOpen = ref(false)
+
+// 各标签页按需加载：ECharts、CodeMirror 等大依赖不进首屏主包
+const panels = {
+  fin: defineAsyncComponent(() => import('./FinancialPanel.vue')),
+  plan: defineAsyncComponent(() => import('./PlanPanel.vue')),
+  items: defineAsyncComponent(() => import('./ItemsPanel.vue')),
+  json: defineAsyncComponent(() => import('./JsonPanel.vue')),
+}
+const activePanel = computed(() => panels[activeTab.value as keyof typeof panels])
+
+const GistDialog = defineAsyncComponent(() => import('./GistDialog.vue'))
 
 function switchTab(key: string) {
   activeTab.value = key
   nextTick(() => {
     window.dispatchEvent(new Event('resize'))
   })
-}
-
-async function saveImage() {
-  if (!snapdomFn || !dropZoneRef.value)
-    return
-  isCapturing.value = true
-  await nextTick()
-  await new Promise(resolve => setTimeout(resolve, 100))
-  const result = await snapdomFn(dropZoneRef.value, { scale: 2 })
-  await nextTick()
-  isCapturing.value = false
-  await result.download({ format: 'jpg', filename: `fire-calc-${Date.now()}` })
 }
 
 function loadExampleData() {
@@ -56,7 +48,7 @@ function clearData() {
 </script>
 
 <template>
-  <div ref="dropZoneRef" class="fire-calc" :class="{ 'is-capturing': isCapturing, 'is-dragging': isOverDropZone }">
+  <div ref="dropZoneRef" class="fire-calc" :class="{ 'is-dragging': isOverDropZone }">
     <h1>FIRE Calculator</h1>
 
     <div class="toolbar">
@@ -66,8 +58,22 @@ function clearData() {
       <button class="a-button" @click="gistOpen = true">Gist</button>
       <span class="status">{{ status }}</span>
       <button class="a-button toolbar-end" @click="loadExampleData">示例</button>
-      <button class="a-button" @click="clearData">清空</button>
-      <button class="a-button" @click="saveImage">保存图片</button>
+      <button class="a-button danger" @click="clearData">清空</button>
+      <div class="theme-switcher" role="group" aria-label="主题切换">
+        <span class="theme-label">主题</span>
+        <button
+          v-for="t in themes"
+          :key="t.id"
+          type="button"
+          :class="{ active: themeId === t.id }"
+          :title="t.description"
+          :aria-pressed="themeId === t.id"
+          @click="setTheme(t.id)"
+        >
+          <span class="swatch" :style="{ background: `linear-gradient(135deg, ${t.swatch[0]} 0 50%, ${t.swatch[1]} 50% 100%)` }" />
+          {{ t.shortLabel }}
+        </button>
+      </div>
     </div>
 
     <div class="tabs">
@@ -78,94 +84,204 @@ function clearData() {
 
     <div v-if="isOverDropZone" class="drop-hint">松开以加载 JSON 文件</div>
 
-    <FinancialPanel v-show="activeTab === 'fin'" />
-    <ItemsPanel v-show="activeTab === 'items'" />
-    <PlanPanel v-show="activeTab === 'plan'" />
-    <JsonPanel v-show="activeTab === 'json'" />
+    <KeepAlive>
+      <component :is="activePanel" :key="activeTab" />
+    </KeepAlive>
 
-    <GistDialog v-model:open="gistOpen" />
+    <GistDialog v-if="gistOpen" v-model:open="gistOpen" />
   </div>
 </template>
 
 <style lang="scss">
 .fire-calc {
-  --ink: #222;
-  --muted: #8a8a8a;
-  --line: #e5e5e5;
   color: var(--ink);
-  background: #fff;
-  padding: 24px 32px;
+  background: var(--bg);
+  padding: 28px 36px 48px;
   min-height: 100vh;
   box-sizing: border-box;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  font-family: var(--font-sans);
 
   * {
     box-sizing: border-box;
   }
 
   h1 {
-    font-size: 18px;
-    font-weight: 600;
-    margin: 0 0 16px;
-    letter-spacing: 0.02em;
+    font-size: 22px;
+    font-weight: 700;
+    margin: 0 0 18px;
+    letter-spacing: -0.015em;
+    color: var(--ink);
   }
 
   .toolbar {
     display: flex;
     align-items: center;
     gap: 8px;
-    margin-bottom: 16px;
+    margin-bottom: 18px;
     flex-wrap: wrap;
 
     .status {
       font-size: 12px;
       color: var(--muted);
+      margin-left: 2px;
     }
 
-    // 示例 / 清空 / 保存图片 靠右显示
+    // 示例 / 清空 / 主题切换 靠右显示
     .toolbar-end {
       margin-left: auto;
     }
   }
 
   .a-button {
-    padding: 4px 12px;
-    border: 1px solid var(--line);
-    border-radius: 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    height: 32px;
+    padding: 0 12px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-control);
     cursor: pointer;
-    background: #fff;
+    background: var(--surface);
     font: inherit;
     font-size: 13px;
-    color: var(--ink);
+    font-weight: 500;
+    color: var(--ink-2);
+    white-space: nowrap;
+    transition: background-color 0.15s, border-color 0.15s, color 0.15s;
 
     &:hover {
-      background: #f5f5f5;
+      background: var(--surface-hover);
+      color: var(--ink);
+      border-color: var(--line-strong);
+    }
+
+    &:active {
+      transform: translateY(0.5px);
+    }
+
+    &:focus-visible {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px var(--focus-ring);
+    }
+
+    &.primary {
+      border-color: var(--primary);
+      background: var(--primary);
+      color: var(--on-primary);
+
+      &:hover {
+        border-color: var(--primary-hover);
+        background: var(--primary-hover);
+        color: var(--on-primary);
+      }
+    }
+
+    &.danger {
+      color: var(--negative);
+
+      &:hover {
+        border-color: var(--error-border);
+        background: var(--error-bg);
+        color: var(--negative);
+      }
+    }
+  }
+
+  .theme-switcher {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 3px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-control);
+    background: var(--surface-alt);
+
+    .theme-label {
+      font-size: 11px;
+      color: var(--muted);
+      padding: 0 6px 0 5px;
+      user-select: none;
+    }
+
+    button {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font: inherit;
+      font-size: 12px;
+      font-weight: 500;
+      padding: 4px 8px;
+      border-radius: calc(var(--radius-control) - 2px);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 0.15s, color 0.15s;
+
+      &:hover {
+        color: var(--ink);
+        background: var(--surface-hover);
+      }
+
+      &:focus-visible {
+        outline: none;
+        box-shadow: 0 0 0 2px var(--focus-ring);
+      }
+
+      &.active {
+        color: var(--ink);
+        background: var(--primary-soft);
+        font-weight: 600;
+      }
+    }
+
+    .swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex: none;
+      border: 1px solid var(--line-strong);
     }
   }
 
   .tabs {
     display: flex;
-    gap: 4px;
+    gap: 2px;
     border-bottom: 1px solid var(--line);
     margin-bottom: 24px;
 
     button {
       appearance: none;
-      border: 1px solid transparent;
-      border-bottom: none;
+      border: none;
+      border-bottom: 2px solid transparent;
       background: none;
       font: inherit;
       font-size: 13px;
+      font-weight: 500;
       color: var(--muted);
-      padding: 8px 16px;
+      padding: 9px 14px 8px;
       cursor: pointer;
-      border-radius: 6px 6px 0 0;
+      border-radius: 0;
+      margin-bottom: -1px;
+      transition: color 0.15s, border-color 0.15s, background-color 0.15s;
+
+      &:hover {
+        color: var(--ink);
+        background: var(--surface-hover);
+      }
+
+      &:focus-visible {
+        outline: none;
+        box-shadow: 0 0 0 2px var(--focus-ring);
+      }
 
       &.active {
-        color: var(--ink);
-        border-color: var(--line);
-        border-bottom-color: #fff;
-        margin-bottom: -1px;
+        color: var(--tab-active-color);
+        border-bottom-color: var(--tab-active-border);
+        font-weight: 600;
       }
     }
   }
@@ -176,10 +292,11 @@ function clearData() {
     display: flex;
     align-items: center;
     justify-content: center;
-    background: rgba(80, 112, 221, 0.08);
-    border: 2px dashed #5070dd;
+    background: var(--primary-soft);
+    border: 2px dashed var(--primary);
     font-size: 18px;
-    color: #5070dd;
+    font-weight: 600;
+    color: var(--primary);
     z-index: 50;
     pointer-events: none;
   }
@@ -194,7 +311,7 @@ function clearData() {
       min-width: 0;
       display: flex;
       flex-direction: column;
-      gap: 16px;
+      gap: 18px;
     }
 
     >div:last-child {
@@ -205,16 +322,22 @@ function clearData() {
   }
 
   @media (max-width: 900px) {
-    padding: 12px 12px 24px;
+    padding: 14px 12px 32px;
 
     h1 {
-      font-size: 17px;
-      margin-bottom: 12px;
+      font-size: 19px;
+      margin-bottom: 14px;
     }
 
     .toolbar {
       gap: 6px;
-      margin-bottom: 12px;
+      margin-bottom: 14px;
+    }
+
+    .theme-switcher {
+      .theme-label {
+        display: none;
+      }
     }
 
     .tabs {
@@ -226,7 +349,7 @@ function clearData() {
     }
 
     .card-title {
-      padding: 8px 10px;
+      padding: 9px 12px;
     }
 
     .split {
@@ -255,7 +378,7 @@ function clearData() {
     th,
     td {
       min-width: 72px;
-      padding: 6px 10px;
+      padding: 7px 10px;
       white-space: nowrap;
     }
 
@@ -269,55 +392,74 @@ function clearData() {
 
   .card {
     border: 1px solid var(--line);
-    border-radius: 8px;
-    background: #fff;
+    border-radius: var(--radius-card);
+    background: var(--surface);
+    box-shadow: var(--shadow-card);
+    overflow: hidden;
   }
 
   .card-title {
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--muted);
-    padding: 10px 14px;
-    border-bottom: 1px solid var(--line);
-    letter-spacing: 0.05em;
+    font-size: var(--card-title-size);
+    font-weight: var(--card-title-weight);
+    color: var(--card-title-color);
+    background: var(--card-title-bg);
+    padding: 11px 16px;
+    border-bottom: 1px solid var(--card-title-border);
+    letter-spacing: var(--card-title-spacing);
+    line-height: 1.4;
   }
 
   .badge {
     display: inline-block;
-    font-size: 10px;
+    font-size: 11px;
+    font-weight: 500;
     color: var(--muted);
+    background: var(--surface-alt);
     border: 1px solid var(--line);
-    border-radius: 10px;
+    border-radius: 999px;
     padding: 1px 8px;
     margin-left: 8px;
+    letter-spacing: 0;
+    vertical-align: middle;
   }
 
   .chart {
-    height: 320px;
+    height: 330px;
   }
 
   .chart-tall {
-    height: 380px;
+    height: 390px;
   }
 
   .table-scroll {
     overflow: auto;
+
+    .a-button {
+      height: 28px;
+      padding: 0 10px;
+      font-size: 12px;
+    }
+
+    .a-button + .a-button {
+      margin-left: 6px;
+    }
   }
 
   table {
     border-collapse: collapse;
     width: 100%;
-    font-size: 12.5px;
+    font-size: 13px;
   }
 
   th {
     text-align: left;
     font-weight: 600;
-    color: var(--muted);
-    font-size: 11px;
-    letter-spacing: 0.05em;
-    border-bottom: 1px solid var(--line);
-    padding: 8px 14px;
+    color: var(--table-header-color);
+    background: var(--table-header-bg);
+    font-size: 11.5px;
+    letter-spacing: 0.04em;
+    border-bottom: 1px solid var(--table-header-border);
+    padding: 9px 12px;
     white-space: nowrap;
   }
 
@@ -325,13 +467,23 @@ function clearData() {
     position: sticky;
     top: 0;
     z-index: 1;
-    background: #fff;
+    background: var(--table-header-bg);
   }
 
   td {
-    padding: 7px 14px;
-    border-bottom: 1px solid #f1f1f1;
+    padding: 9px 12px;
+    border-bottom: 1px solid var(--table-border);
     vertical-align: top;
+    color: var(--ink-2);
+    white-space: nowrap;
+  }
+
+  tbody tr:nth-child(even) > td {
+    background: var(--table-stripe);
+  }
+
+  tbody tr:hover > td {
+    background: var(--table-hover);
   }
 
   tr:last-child td {
@@ -345,7 +497,7 @@ function clearData() {
   }
 
   .num.neg {
-    color: #c0392b;
+    color: var(--negative);
   }
 
   tr.clickable {
@@ -370,7 +522,7 @@ function clearData() {
 
   @keyframes rowFlash {
     0% {
-      background-color: #fff3cd;
+      background-color: var(--highlight-bg);
     }
 
     100% {
@@ -379,8 +531,12 @@ function clearData() {
   }
 
   tr.detail-row td {
-    background: #fafafa;
+    background: var(--detail-bg);
     padding: 6px 10px;
+  }
+
+  tr.detail-row:hover td {
+    background: var(--detail-bg);
   }
 
   tr.detail-row .inner {
@@ -389,30 +545,33 @@ function clearData() {
 
   .sub-table {
     width: 100%;
-    font-size: 12px;
+    font-size: 12.5px;
   }
 
   .sub-table th {
-    font-size: 10.5px;
+    font-size: 11px;
     padding: 6px 10px;
-    background: #f4f4f4;
+    background: var(--subtable-head-bg);
+    border-bottom: 1px solid var(--table-header-border);
     border-radius: 4px;
   }
 
   .sub-table td {
-    padding: 5px 10px;
-    border-bottom: 1px solid #f4f4f4;
+    padding: 6px 10px;
+    border-bottom: 1px solid var(--table-border);
   }
 
   .sub-table tr.subtotal td {
-    border-top: 1px solid var(--line);
+    border-top: 1px solid var(--line-strong);
     border-bottom: none;
-    background: #fafafa;
+    background: var(--detail-bg);
+    color: var(--ink);
     font-weight: 600;
   }
 
   .remark {
-    color: #555;
+    color: var(--ink-2);
+    min-width: 110px;
     white-space: pre-line;
     word-break: break-word;
   }
@@ -423,53 +582,56 @@ function clearData() {
   }
 
   .tips {
-    font-size: 11px;
+    font-size: 12px;
     color: var(--muted);
     line-height: 1.8;
     margin-top: 20px;
-    padding: 14px;
+    padding: 14px 0 0;
     border-top: 1px solid var(--line);
     white-space: pre-line;
     word-break: break-word;
   }
 
   .plan-form {
-    padding: 14px;
+    padding: 16px;
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 14px;
   }
 
   .pf-row {
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 5px;
     font-size: 12px;
 
     >span {
-      color: var(--muted);
+      color: var(--ink-2);
       font-weight: 600;
     }
 
     input,
     select {
-      border: 1px solid var(--line);
-      border-radius: 6px;
-      padding: 6px 10px;
+      height: 34px;
+      border: 1px solid var(--input-border);
+      border-radius: var(--radius-control);
+      padding: 0 10px;
       font: inherit;
       font-size: 13px;
       color: var(--ink);
-      background: #fff;
+      background: var(--input-bg);
+      transition: border-color 0.15s, box-shadow 0.15s;
 
       &:focus {
         outline: none;
-        border-color: #999;
+        border-color: var(--input-focus);
+        box-shadow: 0 0 0 3px var(--focus-ring);
       }
     }
 
     small {
       color: var(--muted);
-      font-size: 11px;
+      font-size: 11.5px;
       line-height: 1.5;
     }
   }
@@ -477,40 +639,136 @@ function clearData() {
   .metric-grid {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 10px;
-    padding: 14px;
+    gap: 12px;
+    padding: 16px;
   }
 
   .metric {
     border: 1px solid var(--line);
-    border-radius: 6px;
-    padding: 10px 12px;
+    border-radius: var(--radius-control);
+    padding: 12px 14px;
+    background: var(--surface-alt);
 
     .m-label {
-      font-size: 10.5px;
+      font-size: 11px;
+      font-weight: 600;
       color: var(--muted);
       letter-spacing: 0.04em;
     }
 
     .m-value {
-      font-size: 16px;
-      font-weight: 600;
-      margin-top: 4px;
+      font-size: 19px;
+      font-weight: 700;
+      margin-top: 5px;
+      color: var(--ink);
       font-variant-numeric: tabular-nums;
+      letter-spacing: -0.01em;
       word-break: break-all;
     }
 
     .m-sub {
-      font-size: 11px;
+      font-size: 11.5px;
       color: var(--muted);
-      margin-top: 3px;
+      margin-top: 4px;
+      line-height: 1.5;
+    }
+  }
+}
+
+// 主题特征微调
+html[data-theme='editorial'] .fire-calc {
+  h1 {
+    font-size: 21px;
+    font-weight: 800;
+    letter-spacing: 0.01em;
+  }
+
+  .card {
+    box-shadow: none;
+  }
+
+  .card-title {
+    border-bottom-width: 2px;
+    padding-bottom: 10px;
+  }
+
+  .tabs button {
+    border-bottom-width: 3px;
+    padding-bottom: 7px;
+    margin-bottom: -2px;
+  }
+
+  .tabs button.active {
+    font-weight: 700;
+  }
+
+  thead th {
+    letter-spacing: 0.02em;
+  }
+
+  .metric {
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .badge {
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .tips {
+    border-top-color: var(--line-strong);
+  }
+}
+
+html[data-theme='saas'] .fire-calc {
+  h1 {
+    letter-spacing: -0.02em;
+  }
+
+  .tabs {
+    display: inline-flex;
+    gap: 4px;
+    padding: 4px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--surface-alt);
+
+    button {
+      border: none;
+      border-radius: 8px;
+      padding: 7px 16px;
+      margin: 0;
+
+      &:hover {
+        background: var(--surface-hover);
+      }
+
+      &.active {
+        color: var(--primary);
+        background: var(--surface);
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.10), 0 1px 2px rgba(15, 23, 42, 0.06);
+      }
     }
   }
 
-  &.is-capturing {
-    .toolbar {
-      display: none;
-    }
+  .metric {
+    background: var(--surface);
+    border-left: 3px solid var(--primary);
+  }
+}
+
+html[data-theme='terminal'] .fire-calc {
+  h1 {
+    letter-spacing: 0.01em;
+  }
+
+  .card-title {
+    text-transform: uppercase;
+  }
+
+  .a-button.primary {
+    font-weight: 600;
   }
 }
 </style>

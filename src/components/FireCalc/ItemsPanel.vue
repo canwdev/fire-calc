@@ -104,7 +104,7 @@ function removeItem(idx: number) {
         <div class="edit-actions">
           <button class="a-button" @click="addItem">＋ 新增物品</button>
           <span class="edit-hint">编辑中</span>
-          <button class="a-button save" @click="saveEdit">保存</button>
+          <button class="a-button primary" @click="saveEdit">保存</button>
           <button class="a-button" @click="cancelEdit">取消</button>
         </div>
         <div class="table-scroll">
@@ -196,44 +196,37 @@ function removeItem(idx: number) {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 10px 14px;
+  padding: 12px 16px;
   border-bottom: 1px solid var(--line);
-  background: #fff;
-
-  .save {
-    border-color: #5070dd;
-    color: #5070dd;
-
-    &:hover {
-      background: #eef1ff;
-    }
-  }
+  background: var(--surface);
+  flex-wrap: wrap;
 }
 
 .edit-hint {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
   margin-left: auto;
 }
 
 .edit-input {
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  padding: 3px 8px;
+  border: 1px solid var(--input-border);
+  border-radius: var(--radius-sm);
+  padding: 4px 8px;
   font: inherit;
-  font-size: 12px;
+  font-size: 12.5px;
   color: var(--ink);
-  background: #fff;
+  background: var(--input-bg);
   width: 100%;
 
   &:focus {
     outline: none;
-    border-color: #999;
+    border-color: var(--input-focus);
+    box-shadow: 0 0 0 2px var(--focus-ring);
   }
 
   &.input-error {
-    border-color: #c0392b;
-    background: #fdf3f2;
+    border-color: var(--negative);
+    background: var(--error-bg);
   }
 }
 
