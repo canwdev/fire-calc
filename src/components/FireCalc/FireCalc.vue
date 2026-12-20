@@ -3,6 +3,7 @@ import { inject, nextTick, provide, ref } from 'vue'
 import FinancialPanel from './FinancialPanel.vue'
 import GistDialog from './GistDialog.vue'
 import ItemsPanel from './ItemsPanel.vue'
+import JsonPanel from './JsonPanel.vue'
 import PlanPanel from './PlanPanel.vue'
 import { financialStoreKey, snapdomKey } from './types'
 import { useFinancialData } from './useFinancialData'
@@ -18,6 +19,7 @@ const tabs = [
   { key: 'fin', label: '资产' },
   { key: 'plan', label: 'FIRE 规划' },
   { key: 'items', label: '物品' },
+  { key: 'json', label: 'JSON' },
 ]
 const activeTab = ref('fin')
 const isCapturing = ref(false)
@@ -79,6 +81,7 @@ function clearData() {
     <FinancialPanel v-show="activeTab === 'fin'" />
     <ItemsPanel v-show="activeTab === 'items'" />
     <PlanPanel v-show="activeTab === 'plan'" />
+    <JsonPanel v-show="activeTab === 'json'" />
 
     <GistDialog v-model:open="gistOpen" />
   </div>
