@@ -1,0 +1,1 @@
+var e={save:1e4,ret:5,years:20,expense:1e5,swr:4,infl:2,age:``},t=Symbol(`financial-store`);export{t as n,e as t};
